@@ -406,16 +406,7 @@ namespace web
             case HEVC::Slice::B_SLICE:
             {
               e.info = "B Slice #" + std::to_string(m_frameNum);
-              if(pNALUnit -> m_nalHeader.type == NAL_TSA_N)
-                e.color = "#FF6EB4";
-              else if(pNALUnit -> m_nalHeader.type == NAL_TSA_R)
-                e.color = "#FF83FA";
-              else if(pNALUnit -> m_nalHeader.type == NAL_TRAIL_N)
-                e.color = "#E066FF";
-              else if(pNALUnit -> m_nalHeader.type == NAL_TRAIL_R)
-                e.color = "#EE30A7";
-              else
-                e.color = "#FFB90F";
+              e.color = "#00B050";
               e.sliceType = 1; // B
               m_BNumber++;
               break;

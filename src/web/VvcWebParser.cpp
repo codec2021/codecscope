@@ -199,7 +199,7 @@ namespace web
         {
           case 0: // B
             e.info = "B Slice #" + std::to_string(m_frameNum);
-            e.color = "#FF83FA";
+            e.color = "#00B050";
             e.sliceType = 1;
             m_BNumber++;
             break;
