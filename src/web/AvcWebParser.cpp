@@ -224,7 +224,7 @@ namespace web
             break;
           case 0: case 3: // P / SP
             e.info = (st == 0 ? "P Slice #" : "SP Slice #") + std::to_string(m_frameNum);
-            e.color = "#0000FF";
+            e.color = "#4d94e8";
             e.sliceType = 0;
             m_PNumber++;
             break;

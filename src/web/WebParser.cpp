@@ -422,7 +422,7 @@ namespace web
             }
             case HEVC::Slice::P_SLICE:
               e.info = "P Slice #" + std::to_string(m_frameNum);
-              e.color = "#0000FF";
+              e.color = "#4d94e8";
               e.sliceType = 0; // P
               m_PNumber++;
               break;
