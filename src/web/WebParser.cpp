@@ -187,6 +187,7 @@ namespace web
     m_masteringDisplayInfo.reset();
     m_cllInfo.reset();
     m_hdrVivid.reset();
+    m_altTransfer.reset();
     m_vpsMap.clear();
     m_spsMap.clear();
     m_ppsMap.clear();
@@ -475,6 +476,8 @@ namespace web
             m_masteringDisplayInfo = std::dynamic_pointer_cast<HEVC::MasteringDisplayInfo>(pSEI -> sei_message[i].sei_payload);
           else if(payloadType == HEVC::SeiMessage::CONTENT_LIGHT_LEVEL_INFO)
             m_cllInfo = std::dynamic_pointer_cast<HEVC::ContentLightLevelInfo>(pSEI -> sei_message[i].sei_payload);
+          else if(payloadType == HEVC::SeiMessage::ALTERNATIVE_TRANSFER_CHARACTERISTICS)
+            m_altTransfer = std::dynamic_pointer_cast<HEVC::AlternativeTransferCharacteristics>(pSEI -> sei_message[i].sei_payload);
           else if(payloadType == HEVC::SeiMessage::USER_DATA_REGISTERED_ITU_T_T35)
           {
             std::shared_ptr<HEVC::UserDataRegisteredItuTT35> t35 =
@@ -639,6 +642,15 @@ namespace web
     out += "\"colourPrimaries\":\"" + jsonEscape(colourPrimariesToString(colour_primaries)) + "\"";
     out += ",\"transferCharacteristics\":\"" + jsonEscape(transferCharacteristicsToString(transfer_characteristics)) + "\"";
     out += ",\"matrixCoefficients\":\"" + jsonEscape(matrixCoefficientsToString(matrix_coeffs)) + "\"";
+    if(m_altTransfer)
+    {
+      uint32_t altVal = m_altTransfer -> alternative_transfer_characteristics;
+      out += ",\"hasAltTransfer\":true";
+      out += ",\"altTransfer\":" + std::to_string(altVal);
+      out += ",\"altTransferName\":\"" + jsonEscape(transferCharacteristicsToString(altVal)) + "\"";
+    }
+    else
+      out += ",\"hasAltTransfer\":false";
     out += ",\"chromaLocTop\":" + std::to_string(chroma_loc_top);
     out += ",\"chromaLocBottom\":" + std::to_string(chroma_loc_bottom);
     out += ",\"fullRange\":" + std::to_string(video_full_range_flag);

@@ -21,6 +21,9 @@
     row("Colour primaries", h.colourPrimaries);
     row("Transfer characteristics", h.transferCharacteristics);
     row("Matrix coefficients", h.matrixCoefficients);
+    if (h.hasAltTransfer) {
+      row("Alt. transfer (SEI)", h.altTransferName + " (" + h.altTransfer + ")");
+    }
     if (h.chromaLocTop !== undefined && h.chromaLocTop !== 0) {
       row("Chroma loc (top)", h.chromaLocTop);
       row("Chroma loc (bottom)", h.chromaLocBottom);
