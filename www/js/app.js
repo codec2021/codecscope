@@ -5,6 +5,7 @@
   var currentData = null;      // 汇总 JSON
   var currentCodec = null;     // "hevc" / "avc" / "vvc"
   var currentWarnings = [];
+  var hdrVividFrameMap = null; // frameNum -> HDR Vivid 元数据（用于播放 tone mapping）
   var fileBytes = null;        // 原始文件字节（用于 hex 视图）
   var currentDescription = null; // 解码器 description（hvcC/avcC 原始字节，MP4 容器时）
   var currentNalLengthSize = 4;  // description 存在时的 NAL 长度前缀字节数
@@ -1273,7 +1274,13 @@ timeline.addEventListener("click", function (e) {
     var frame = play.frames[frameIndex];
     var f = timeline._frames[frameIndex];
     if (frame) {
-      drawVideoFrame(frame);
+      var meta = (hdrVividFrameMap && f) ? hdrVividFrameMap[f.frameNum] : null;
+      var isPq = currentData && currentData.hdr && currentData.hdr.transferCharacteristics === "smpte-st-2084";
+      if (meta && isPq) {
+        drawVideoFrameTm(frame, (meta.lum / 4095) * 10000);
+      } else {
+        drawVideoFrame(frame);
+      }
       previewHint.textContent = "Frame " + (f ? f.frameNum : frameIndex) + " / POC " + (f ? f.poc : frameIndex);
     }
     if (f) {
@@ -1469,6 +1476,104 @@ timeline.addEventListener("click", function (e) {
     previewCanvasTouched = true;
     var ctx = c.getContext("2d");
     ctx.drawImage(frame, 0, 0, c.width, c.height);
+  }
+
+  // ---------- HDR tone mapping（WebGL，PQ → SDR） ----------
+  var tmCtx = null;
+
+  function initTmCtx() {
+    if (tmCtx !== null) return tmCtx;
+    var canvas = document.createElement("canvas");
+    var gl = canvas.getContext("webgl");
+    if (!gl) { tmCtx = false; return tmCtx; }
+    var vsSrc = "attribute vec2 aPos; varying vec2 vUv; void main(){ vUv = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }";
+    var fsSrc = [
+      "precision mediump float;",
+      "uniform sampler2D uTex;",
+      "uniform float uTargetLum;",
+      "varying vec2 vUv;",
+      "const float PQ_M1 = 0.1593017578125;",
+      "const float PQ_M2 = 78.84375;",
+      "const float PQ_C1 = 0.8359375;",
+      "const float PQ_C2 = 18.8515625;",
+      "const float PQ_C3 = 18.6875;",
+      "float pqToLinear(float pq) {",
+      "  float n = max(pq, 0.0);",
+      "  float np = pow(n, 1.0 / PQ_M2);",
+      "  float num = max(np - PQ_C1, 0.0);",
+      "  float den = max(PQ_C2 - PQ_C3 * np, 1e-6);",
+      "  return pow(num / den, 1.0 / PQ_M1);",
+      "}",
+      "float linearToSdr(float lin) {",
+      "  float v = lin * 10000.0 / max(uTargetLum, 1.0);",
+      "  v = clamp(v, 0.0, 1.0);",
+      "  return pow(v, 1.0 / 2.4);",
+      "}",
+      "void main() {",
+      "  vec3 pq = texture2D(uTex, vUv).rgb;",
+      "  vec3 lin = vec3(pqToLinear(pq.r), pqToLinear(pq.g), pqToLinear(pq.b));",
+      "  gl_FragColor = vec4(linearToSdr(lin.r), linearToSdr(lin.g), linearToSdr(lin.b), 1.0);",
+      "}"
+    ].join("\n");
+    function sh(type, src) {
+      var s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { gl.deleteShader(s); return null; }
+      return s;
+    }
+    var vs = sh(gl.VERTEX_SHADER, vsSrc);
+    var fs = sh(gl.FRAGMENT_SHADER, fsSrc);
+    if (!vs || !fs) { tmCtx = false; return tmCtx; }
+    var prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { tmCtx = false; return tmCtx; }
+    var buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    var aPos = gl.getAttribLocation(prog, "aPos");
+    gl.enableVertexAttribArray(aPos);
+    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+    tmCtx = { canvas: canvas, gl: gl, prog: prog, uTex: gl.getUniformLocation(prog, "uTex"), uTargetLum: gl.getUniformLocation(prog, "uTargetLum") };
+    return tmCtx;
+  }
+
+  function drawVideoFrameTm(frame, targetLumNit) {
+    var tm = initTmCtx();
+    if (!tm) { drawVideoFrame(frame); return; }
+    var c = previewCanvas;
+    var w = frame.displayWidth || frame.codedWidth || frame.width || 0;
+    var h = frame.displayHeight || frame.codedHeight || frame.height || 0;
+    if (w <= 0 || h <= 0) return;
+    var maxW = previewView.clientWidth - 32;
+    var maxH = 480;
+    if (maxW < 160) maxW = 160;
+    var scale = Math.min(1, maxW / w, maxH / h);
+    c.width = Math.max(1, Math.round(w * scale));
+    c.height = Math.max(1, Math.round(h * scale));
+    previewCanvasTouched = true;
+    var gl = tm.gl;
+    tm.canvas.width = c.width;
+    tm.canvas.height = c.height;
+    gl.viewport(0, 0, c.width, c.height);
+    gl.useProgram(tm.prog);
+    var tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, frame);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(tm.uTex, 0);
+    gl.uniform1f(tm.uTargetLum, targetLumNit);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.deleteTexture(tex);
+    var ctx = c.getContext("2d");
+    ctx.drawImage(tm.canvas, 0, 0, c.width, c.height);
   }
 
   function presetPreviewCanvas() {
@@ -2468,6 +2573,14 @@ timeline.addEventListener("click", function (e) {
         currentCodec = result.codec;
         currentData = result.data;
         currentWarnings = result.data.warnings || [];
+        hdrVividFrameMap = null;
+        if (currentData && currentData.hdr && currentData.hdr.hdrVividFrames && currentData.hdr.hdrVividFrames.length) {
+          hdrVividFrameMap = {};
+          for (var hf = 0; hf < currentData.hdr.hdrVividFrames.length; hf++) {
+            var hv = currentData.hdr.hdrVividFrames[hf];
+            hdrVividFrameMap[hv.f] = hv;
+          }
+        }
         if (currentCodec === "vvc") loadVvdec(function () {});
         if (isImage) {
           currentData.isImage = true;

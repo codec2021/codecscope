@@ -188,6 +188,8 @@ namespace web
     m_cllInfo.reset();
     m_hdrVivid.reset();
     m_altTransfer.reset();
+    m_pendingHdrVivid.reset();
+    m_hdrVividByFrame.clear();
     m_vpsMap.clear();
     m_spsMap.clear();
     m_ppsMap.clear();
@@ -360,6 +362,11 @@ namespace web
         e.sliceAddr = pSlice -> slice_segment_address;
         e.firstSlice = pSlice -> first_slice_segment_in_pic_flag;
         e.frameNum = (int)m_frameNum;
+        if(m_pendingHdrVivid)
+        {
+          m_hdrVividByFrame[(int)m_frameNum] = m_pendingHdrVivid;
+          m_pendingHdrVivid.reset();
+        }
         m_frameNum++;
         m_INumber++;
         m_prevSliceType = HEVC::Slice::I_SLICE;
@@ -429,6 +436,11 @@ namespace web
           m_prevSliceType = (HEVC::Slice::SliceType)pSlice -> slice_type;
         }
         e.frameNum = (int)m_frameNum;
+        if(m_pendingHdrVivid)
+        {
+          m_hdrVividByFrame[(int)m_frameNum] = m_pendingHdrVivid;
+          m_pendingHdrVivid.reset();
+        }
         m_frameNum++;
         break;
       }
@@ -474,7 +486,10 @@ namespace web
             std::shared_ptr<HEVC::UserDataRegisteredItuTT35> t35 =
               std::dynamic_pointer_cast<HEVC::UserDataRegisteredItuTT35>(pSEI -> sei_message[i].sei_payload);
             if(t35 && t35 -> is_cuva_hdr_vivid)
+            {
               m_hdrVivid = t35 -> hdr_vivid;
+              m_pendingHdrVivid = t35 -> hdr_vivid;
+            }
           }
         }
         break;
@@ -745,6 +760,34 @@ namespace web
     }
     else
       out += ",\"hasHdrVivid\":false";
+
+    // 逐帧 HDR Vivid 元数据（用于播放时动态 tone mapping，只输出关键字段）
+    out += ",\"hdrVividFrames\":[";
+    bool firstFrame = true;
+    for(std::map<int, std::shared_ptr<HEVC::HDRVivid> >::const_iterator it = m_hdrVividByFrame.begin();
+        it != m_hdrVividByFrame.end(); ++it)
+    {
+      if(!it->second || it->second->params.empty() || it->second->params[0].tm_params.empty())
+        continue;
+      const HEVC::HDRVividColorTransformParams &p = it->second->params[0];
+      const HEVC::HDRVividColorToneMappingParams &tm = p.tm_params[0];
+      if(!firstFrame)
+        out += ",";
+      firstFrame = false;
+      out += "{\"f\":" + std::to_string(it->first);
+      out += ",\"max\":" + std::to_string(p.maximum_maxrgb);
+      out += ",\"lum\":" + std::to_string(tm.targeted_system_display_maximum_luminance);
+      if(tm.base_enable_flag)
+      {
+        out += ",\"mp\":" + std::to_string(tm.base_param_m_p);
+        out += ",\"mm\":" + std::to_string(tm.base_param_m_m);
+        out += ",\"ma\":" + std::to_string(tm.base_param_m_a);
+        out += ",\"mb\":" + std::to_string(tm.base_param_m_b);
+        out += ",\"mn\":" + std::to_string(tm.base_param_m_n);
+      }
+      out += "}";
+    }
+    out += "]";
 
     int picW = 0, picH = 0;
     if(m_lastSPS)

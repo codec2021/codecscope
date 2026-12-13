@@ -85,6 +85,8 @@ namespace web
       std::shared_ptr<HEVC::ContentLightLevelInfo>  m_cllInfo;
       std::shared_ptr<HEVC::HDRVivid>               m_hdrVivid;
       std::shared_ptr<HEVC::AlternativeTransferCharacteristics> m_altTransfer;
+      std::shared_ptr<HEVC::HDRVivid>               m_pendingHdrVivid;
+      std::map<int, std::shared_ptr<HEVC::HDRVivid> > m_hdrVividByFrame; // frameNum → 该帧的 HDR Vivid 元数据
 
       std::map<uint32_t, std::shared_ptr<HEVC::VPS> > m_vpsMap;
       std::map<uint32_t, std::shared_ptr<HEVC::SPS> > m_spsMap;
