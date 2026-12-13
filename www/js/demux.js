@@ -1790,9 +1790,9 @@
     var s = Math.floor((ms % 60000) / 1000);
     var mm = ms % 1000;
     var out = "";
-    if (h > 0) out += h + " 小时 ";
-    if (m > 0 || h > 0) out += m + " 分 ";
-    out += s + " 秒 " + mm + " 毫秒";
+    if (h > 0) out += h + "h ";
+    if (m > 0 || h > 0) out += m + "m ";
+    out += s + "s " + mm + "ms";
     return out;
   }
   function fmtBitrate(bitsPerSec) {

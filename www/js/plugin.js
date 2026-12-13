@@ -53,13 +53,13 @@
 
   function registerPlugin(plugin) {
     if (!plugin || typeof plugin.parse !== "function") {
-      console.warn("[CodecScope] 插件缺少 parse 函数，忽略", plugin);
+      console.warn("[CodecScope] plugin missing parse function, ignored", plugin);
       return false;
     }
     var payloadTypes = toList(plugin.payloadType, plugin.payloadTypes);
     var nalTypes = toList(plugin.nalType, plugin.nalTypes);
     if (payloadTypes.length === 0 && nalTypes.length === 0) {
-      console.warn("[CodecScope] 插件未指定 payloadType 或 nalType，忽略", plugin);
+      console.warn("[CodecScope] plugin missing payloadType or nalType, ignored", plugin);
       return false;
     }
     var p = {
