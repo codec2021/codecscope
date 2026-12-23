@@ -218,9 +218,10 @@ body { display: flex; flex-direction: column; }
 .c-length { flex: 0 0 84px; font-family: "SF Mono", Menlo, Consolas, monospace; text-align: right; padding-right: 18px; }
 .c-type { flex: 0 0 150px; font-family: "SF Mono", Menlo, Consolas, monospace; }
 .c-frame { flex: 0 0 64px; font-family: "SF Mono", Menlo, Consolas, monospace; text-align: right; padding-right: 18px; color: #7ec8ff; }
+.c-qp { flex: 0 0 48px; font-family: "SF Mono", Menlo, Consolas, monospace; text-align: right; padding-right: 14px; color: #d8a94e; }
 .c-info { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
 
-.nal-header .c-offset, .nal-header .c-length, .nal-header .c-type, .nal-header .c-frame, .nal-header .c-info { color: var(--text-dim); }
+.nal-header .c-offset, .nal-header .c-length, .nal-header .c-type, .nal-header .c-frame, .nal-header .c-qp, .nal-header .c-info { color: var(--text-dim); }
 
 .bottom-panels {
   flex: 0 0 200px; display: grid; grid-template-columns: 320px 5px 1fr;
@@ -378,6 +379,7 @@ td.mono { font-family: "SF Mono", Menlo, Consolas, monospace; }
   .c-length { flex: 0 0 56px; padding-right: 8px; }
   .c-type { flex: 0 0 96px; }
   .c-frame { flex: 0 0 40px; padding-right: 8px; }
+  .c-qp { flex: 0 0 36px; padding-right: 6px; }
 
   /* 底部移动端导航栏 */
   .mobile-nav {

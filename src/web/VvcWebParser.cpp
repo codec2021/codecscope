@@ -179,6 +179,11 @@ namespace web
         e.color = "red";
         e.sliceType = 2;
         e.sliceQp = 26 + p->slice.slice_qp_delta;
+        {
+          auto ppsIt = m_ppsMap.find(p->slice.slice_pic_parameter_set_id);
+          if(ppsIt != m_ppsMap.end())
+            e.sliceQp += ppsIt->second->pps.pps_init_qp_minus26;
+        }
         fillPocAndRefs(e, p.get());
         e.frameNum = m_frameNum;
         m_INumber++;
@@ -193,6 +198,11 @@ namespace web
       {
         std::shared_ptr<VVC::Slice_NAL> p = std::dynamic_pointer_cast<VVC::Slice_NAL>(pNALUnit);
         e.sliceQp = 26 + p->slice.slice_qp_delta;
+        {
+          auto ppsIt = m_ppsMap.find(p->slice.slice_pic_parameter_set_id);
+          if(ppsIt != m_ppsMap.end())
+            e.sliceQp += ppsIt->second->pps.pps_init_qp_minus26;
+        }
         fillPocAndRefs(e, p.get());
         e.frameNum = m_frameNum;
         switch(p->slice.slice_type)

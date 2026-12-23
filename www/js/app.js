@@ -446,6 +446,10 @@
     fr.className = "c-frame";
     fr.textContent = (n.frameIdx !== undefined && n.frameIdx >= 0) ? String(n.frameIdx) : "";
 
+    var qp = document.createElement("span");
+    qp.className = "c-qp";
+    qp.textContent = (n.sliceQp !== undefined && n.sliceQp >= 0) ? String(n.sliceQp) : "";
+
     var info = document.createElement("span");
     info.className = "c-info";
     info.textContent = n.info;
@@ -455,6 +459,7 @@
     row.appendChild(len);
     row.appendChild(type);
     row.appendChild(fr);
+    row.appendChild(qp);
     row.appendChild(info);
     return row;
   }
