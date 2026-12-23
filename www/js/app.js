@@ -459,8 +459,8 @@
     row.appendChild(len);
     row.appendChild(type);
     row.appendChild(fr);
-    row.appendChild(qp);
     row.appendChild(info);
+    row.appendChild(qp);
     return row;
   }
 
